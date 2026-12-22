@@ -81,7 +81,7 @@
     .pads button.on { background: var(--mint); color: #10241b; }
     #act { right: calc(16px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); align-items: flex-end; }
     #menu { right: calc(12px + env(safe-area-inset-right)); top: 12px; } #menu button { height: 44px; border-radius: 22px; }
-    #lift { left: 50%; bottom: 20px; transform: translateX(-50%); flex-wrap: wrap; justify-content: center; max-width: 46vw; } #lift button { min-width: 44px; height: 44px; }
+    #lift { left: 50%; bottom: 20px; transform: translateX(-50%); flex-wrap: wrap; justify-content: center; max-width: 46vw; } #lift button { min-width: 44px; height: 44px; } #lift.l1 .gf, #lift.l2 .ge { display: none; }
 
     @media (max-width: 720px) and (orientation: portrait) {
       #map { grid-template-columns: none; grid-template-rows: 42% minmax(0, 1fr); } #side { border-left: 0; border-top: 1px solid var(--line); }
@@ -120,6 +120,8 @@
         <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>걷기 (<kbd>Shift</kbd> 달리기, <kbd>Space</kbd> 점프)</dd>
         <dt><kbd>M</kbd></dt><dd>지도·방 찾기</dd>
         <dt><kbd>E</kbd> 또는 클릭</dt><dd>문 열고 닫기</dd>
+        <dt>의자·침대 앞 <kbd>E</kbd></dt><dd>앉기, 이불 속에 눕기, 위층 침대로 오르기 (다시 <kbd>E</kbd>나 <kbd>Space</kbd>로 일어나기)</dd>
+        <dt>승강기 문 앞</dt><dd>숫자 키로 층 고르기</dd>
         <dt><kbd>X</kbd> <kbd>U</kbd></dt><dd>1인칭·3인칭, 내 프로필</dd>
         <dt><kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd></dt><dd>날기, 끼임 탈출, 처음 자리</dd>
         <dt><kbd>P</kbd> <kbd>H</kbd> <kbd>Esc</kbd></dt><dd>화질, 도움말 숨기기, 멈추기</dd>
@@ -127,7 +129,7 @@
       <dl class="keys" id="keysTouch" hidden>
         <dt>왼쪽 화면</dt><dd>끌어서 걷기 (멀리 끌면 달리기)</dd>
         <dt>오른쪽 화면</dt><dd>끌어서 둘러보기</dd>
-        <dt>문 단추</dt><dd>문 앞에 서면 나타납니다</dd>
+        <dt>문·앉기·눕기 단추</dt><dd>문이나 의자, 침대 앞에 서면 나타납니다</dd>
       </dl>
       <small>공개 자료와 배치도로 만든 추정 모델이라 실제와 다를 수 있습니다. v27</small>
     </div>
@@ -194,7 +196,7 @@
         $("mini").hidden = !(ui && miniOn && D);
         $("dest").hidden = !(ui && target);
         $("pad").hidden = $("act").hidden = $("menu").hidden = !(ui && touchMode);
-        $("lift").hidden = !(ui && touchMode && S.lift);
+        $("lift").hidden = !(ui && touchMode && S.lift); $("lift").className = "pads l" + (S.lift || 0);
         T.on = ui && touchMode;
         if (!T.on) release();
         $("keysPc").hidden = touchMode; $("keysTouch").hidden = !touchMode;
@@ -466,7 +468,7 @@
         if (S.game !== was.game || S.prof !== was.prof || S.lift !== was.lift) { if (!S.prof && was.prof || !S.game && was.game) since = performance.now(); if (mode === "play") show("play"); }
         if (S.hq !== was.hq || S.third !== was.third || S.fly !== was.fly) options();
         if (mode === "play") { compass(); mini(); } else if (mode === "map") draw();
-        if (T.on) { $("bUse").hidden = !S.hint; $("bUp").hidden = $("bDown").hidden = !S.fly; $("bJump").hidden = !!S.fly; }
+        if (T.on) { $("bUse").hidden = !S.hint; $("bUse").textContent = act(/E: ([^·]+)/) || "문"; $("bJump").textContent = act(/Space: ([^·]+)/) || "점프"; $("bUp").hidden = $("bDown").hidden = !S.fly; $("bJump").hidden = !!S.fly; }
       }
 
       // ---------- 휴대폰 조작 ----------
@@ -491,7 +493,9 @@
       function press(id, on, off) { var b = $(id); b.addEventListener("pointerdown", function (e) { e.preventDefault(); b.classList.add("on"); on(); }); ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { b.addEventListener(n, function () { b.classList.remove("on"); if (off) off(); }); }); }
       press("bJump", function () { T.jump = true; }); press("bUse", function () { T.use = true; });
       press("bUp", function () { T.up = true; }, function () { T.up = false; }); press("bDown", function () { T.down = true; }, function () { T.down = false; });
-      function lifts() { places.forEach(function (p, i) { if (p[0].length < 2) return; var b = el("button", "", p[1].split(" ").pop()); b.onclick = function () { send("Place", String(i)); }; $("lift").append(b); }); }
+      // 안내 글("E: 의자에 앉기 · Space: …")에서 단추 이름만 짧게
+      function act(re) { var m = re.exec(S.hint || ""); if (!m) return ""; var t = m[1].trim(); return { "문 열기": "열기", "문 닫기": "닫기", "의자에 앉기": "앉기", "이불 속에 눕기": "눕기", "위층 침대로 올라가기": "오르기", "일어나 앉기": "앉기" }[t] || t; }
+      function lifts() { places.forEach(function (p, i) { if (p[0].length < 2) return; var b = el("button", "g" + p[0][0], p[1].split(" ").pop()); b.onclick = function () { send("Place", String(i)); }; $("lift").append(b); }); }
       window.addEventListener("blur", release); window.addEventListener("resize", function () { if (!stick) rest(); });
       document.addEventListener("contextmenu", function (e) { if (touchMode) e.preventDefault(); });
       rest();
@@ -508,9 +512,9 @@
       arguments: [],
       matchWebGLToCanvasSize: false,
       devicePixelRatio: 1,
-      dataUrl: buildUrl + "/7308643c310a95ec8d02f1b0fb661edb.data.unityweb",
+      dataUrl: buildUrl + "/e5c18fd069dd1d05fadd0a809e2c121c.data.unityweb",
       frameworkUrl: buildUrl + "/31549afc495133b9a3ecec4e642177e3.framework.js.unityweb",
-      codeUrl: buildUrl + "/73eb10eb21dee5c94c6134bba95da3ba.wasm.unityweb",
+      codeUrl: buildUrl + "/47545b02e3c781d65deafb3b3a2de583.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "GSHS map",
       productName: "경기과학고 캠퍼스 탐방",
@@ -522,7 +526,7 @@
       if (!probe) { $("bar").hidden = true; $("msg").textContent = "이 브라우저에서는 3D 화면(WebGL 2)을 쓸 수 없습니다. 최신 크롬이나 엣지, 사파리로 열어 주세요."; return; }
       var lose = probe.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
       var script = document.createElement("script");
-      script.src = buildUrl + "/2c666ab42096a5a0cdb4f7095bb2a21b.loader.js";
+      script.src = buildUrl + "/81a205d106d6f1a15b72d8f6f1eed168.loader.js";
       script.onerror = function () { $("msg").textContent = "파일을 받지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요."; };
       script.onload = function () {
         createUnityInstance(canvas, config, function (p) {
