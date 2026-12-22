@@ -512,9 +512,9 @@
       arguments: [],
       matchWebGLToCanvasSize: false,
       devicePixelRatio: 1,
-      dataUrl: buildUrl + "/e5c18fd069dd1d05fadd0a809e2c121c.data.unityweb",
+      dataUrl: buildUrl + "/178d88add09cfcd844dcaec5bc8ae048.data.unityweb",
       frameworkUrl: buildUrl + "/31549afc495133b9a3ecec4e642177e3.framework.js.unityweb",
-      codeUrl: buildUrl + "/47545b02e3c781d65deafb3b3a2de583.wasm.unityweb",
+      codeUrl: buildUrl + "/7a44cbb085684e6fc1bf6e5ebab8fdef.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "GSHS map",
       productName: "경기과학고 캠퍼스 탐방",
@@ -526,7 +526,7 @@
       if (!probe) { $("bar").hidden = true; $("msg").textContent = "이 브라우저에서는 3D 화면(WebGL 2)을 쓸 수 없습니다. 최신 크롬이나 엣지, 사파리로 열어 주세요."; return; }
       var lose = probe.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
       var script = document.createElement("script");
-      script.src = buildUrl + "/81a205d106d6f1a15b72d8f6f1eed168.loader.js";
+      script.src = buildUrl + "/73799f8a0366f243e07391a2fbea8d75.loader.js";
       script.onerror = function () { $("msg").textContent = "파일을 받지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요."; };
       script.onload = function () {
         createUnityInstance(canvas, config, function (p) {
