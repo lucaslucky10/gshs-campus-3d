@@ -2,71 +2,541 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="경기과학고등학교 캠퍼스를 걸어 다니며 둘러보는 3D 지도. 방 이름으로 찾아 바로 갈 수 있습니다.">
+  <meta name="theme-color" content="#17211d">
   <title>경기과학고 캠퍼스 탐방</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #1d2126; overflow: hidden; font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
-    #unity-canvas { width: 100%; height: 100%; display: block; background: #1d2126; outline: none; }
-    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #e8ecef; gap: 14px; background: radial-gradient(circle at 50% 40%, #2b333b, #16191d); }
-    #loading h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: 0.02em; }
-    #loading p { margin: 0; font-size: 14px; color: #9fa9b3; }
-    #bar { width: min(420px, 70vw); height: 6px; background: #333a42; border-radius: 3px; overflow: hidden; }
-    #fill { width: 0; height: 100%; background: #5fb38a; transition: width .2s; }
-    #warn { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); max-width: 80vw; padding: 10px 14px; border-radius: 6px; background: #7a2f2f; color: #fff; font-size: 14px; display: none; z-index: 10; }
+    :root { --ink: #17211d; --paper: #f3f4ee; --line: #cfd4c8; --soft: #5d6a62; --green: #1f6b4c; --mint: #9fd8bb; --red: #c8452d; --dark: rgba(18, 26, 23, .9); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; overscroll-behavior: none; font: 15px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: var(--ink); -webkit-text-size-adjust: 100%; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; touch-action: manipulation; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #e0a52e; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--ink); outline: none; touch-action: none; }
+    kbd { display: inline-block; min-width: 26px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 4px; font: inherit; font-size: 13px; text-align: center; opacity: .85; }
+
+    #loading { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0 max(8vw, 24px); background: var(--ink); color: #eef2ee; }
+    #loading h1 { margin: 0; font-size: clamp(26px, 4vw, 42px); font-weight: 700; line-height: 1.25; }
+    #loading p { margin: 0; color: #a9b8b0; }
+    #bar { width: min(460px, 100%); height: 6px; background: #33433c; border-radius: 3px; overflow: hidden; }
+    #fill { width: 0; height: 100%; background: var(--mint); transition: width .2s; }
+    #warn { position: fixed; left: 50%; top: 12px; z-index: 40; transform: translateX(-50%); width: max-content; max-width: 88vw; padding: 10px 14px; border-radius: 6px; background: #7a2f2f; color: #fff; font-size: 14px; display: none; }
+
+    /* 시작·일시정지 */
+    #panel { position: fixed; inset: 0; z-index: 20; display: flex; background: rgba(12, 18, 16, .34); }
+    #sheet { width: min(440px, 100%); max-height: 100%; overflow-y: auto; margin: auto auto auto 0; min-height: 100%; padding: max(28px, env(safe-area-inset-top)) 32px 28px max(32px, env(safe-area-inset-left)); background: var(--dark); color: #eef2ee; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+    #sheet h1 { margin: 0; font-size: 30px; line-height: 1.25; }
+    #sheet p { margin: 0; color: #b9c6bf; }
+    .big { display: block; width: 100%; padding: 13px 16px; border: 0; border-radius: 8px; background: var(--mint); color: #10241b; font-size: 17px; font-weight: 700; text-align: left; }
+    .big.two { background: transparent; color: #eef2ee; border: 1px solid #62756b; }
+    .big:hover { background: #b7e6cd; } .big.two:hover { background: #2a3a33; }
+    .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .opts button { padding: 9px 12px; border: 1px solid #46574f; border-radius: 6px; background: transparent; color: #dfe7e2; text-align: left; }
+    .opts button:hover { background: #2a3a33; }
+    .opts b { float: right; font-weight: 400; color: var(--mint); }
+    .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; color: #c8d3cd; align-items: center; }
+    .keys dt { white-space: nowrap; } .keys dd { margin: 0; }
+    #sheet small { color: #92a199; font-size: 13px; }
+
+    /* 지도 */
+    #map { position: fixed; inset: 0; z-index: 21; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 372px); background: var(--paper); }
+    #plan { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #d9ddcf; }
+    #planCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    #zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; }
+    #zoom button { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 18px; line-height: 1; }
+    #side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); padding-right: env(safe-area-inset-right); }
+    #find { display: flex; gap: 8px; padding: 14px 14px 10px; }
+    #q { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid #9aa69e; border-radius: 6px; background: #fff; font-size: 16px; }
+    #find button { height: 42px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; }
+    #list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 14px; }
+    #list h2 { margin: 14px 0 6px; font-size: 15px; } #list h2:first-child { margin-top: 2px; }
+    .row { display: flex; width: 100%; gap: 10px; align-items: baseline; padding: 9px 8px; border: 0; border-bottom: 1px solid #e1e4da; background: transparent; text-align: left; }
+    .row:hover { background: #e6eadf; } .row.on { background: #d5e7db; }
+    .row span { flex: 1; min-width: 0; } .row em { font-style: normal; font-size: 13px; color: var(--soft); } .row:disabled { color: #98a199; cursor: default; background: transparent; }
+    .no { display: none; flex: none; width: 22px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--green); }
+    #map.tight .no { display: block; }
+    .floors { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+    .floors button, .back { padding: 6px 12px; border: 1px solid #b4bdb2; border-radius: 6px; background: #fff; }
+    .floors button.on { background: var(--green); border-color: var(--green); color: #fff; }
+    #card { padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+    #card h3 { margin: 0; font-size: 18px; } #card p { margin: 0 0 10px; color: var(--soft); font-size: 14px; }
+    #card div { display: flex; gap: 8px; flex-wrap: wrap; }
+    #card button { flex: 1 1 auto; padding: 10px 12px; border: 1px solid var(--green); border-radius: 6px; background: #fff; color: var(--green); font-weight: 700; white-space: nowrap; }
+    #card button.go { background: var(--green); color: #fff; } #card button:disabled { border-color: var(--line); background: #eceee8; color: #8c958e; }
+
+    /* 걷는 동안 */
+    #mini { position: fixed; z-index: 10; left: calc(14px + env(safe-area-inset-left)); top: 14px; width: 148px; height: 148px; padding: 0; border: 2px solid rgba(255, 255, 255, .8); border-radius: 50%; overflow: hidden; background: #6d7766; }
+    #mini canvas { width: 100%; height: 100%; display: block; }
+    #dest { position: fixed; z-index: 10; left: 50%; top: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(92vw, 460px); padding: 8px 10px 8px 14px; border-radius: 8px; background: var(--dark); color: #fff; }
+    #dest svg { width: 30px; height: 30px; flex: none; } #dest b { display: block; line-height: 1.3; } #dest span { font-size: 14px; color: #c5d3cb; }
+    #dest button { padding: 5px 10px; border: 1px solid #62756b; border-radius: 6px; background: transparent; color: #fff; white-space: nowrap; }
+    #pad { position: fixed; inset: 0; z-index: 9; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #base, #knob { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+    #base { width: 116px; height: 116px; border: 2px solid rgba(255, 255, 255, .55); background: rgba(18, 26, 23, .28); left: 96px; bottom: -20px; top: auto; }
+    #knob { width: 50px; height: 50px; background: rgba(255, 255, 255, .8); }
+    .pads { position: fixed; z-index: 11; display: flex; gap: 10px; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .pads button { min-width: 58px; height: 58px; padding: 0 12px; border: 2px solid rgba(255, 255, 255, .65); border-radius: 29px; background: rgba(18, 26, 23, .55); color: #fff; font-size: 15px; touch-action: none; }
+    .pads button.on { background: var(--mint); color: #10241b; }
+    #act { right: calc(16px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); align-items: flex-end; }
+    #menu { right: calc(12px + env(safe-area-inset-right)); top: 12px; } #menu button { height: 44px; border-radius: 22px; }
+    #lift { left: 50%; bottom: 20px; transform: translateX(-50%); flex-wrap: wrap; justify-content: center; max-width: 46vw; } #lift button { min-width: 44px; height: 44px; }
+
+    @media (max-width: 720px) and (orientation: portrait) {
+      #map { grid-template-columns: none; grid-template-rows: 42% minmax(0, 1fr); } #side { border-left: 0; border-top: 1px solid var(--line); }
+      #sheet { width: 100%; } #dest { top: 176px; } #lift { max-width: 90vw; bottom: 170px; }
+    }
+    @media (max-height: 460px) {
+      #sheet { justify-content: flex-start; gap: 12px; padding-top: 18px; } #sheet h1 { font-size: 24px; }
+      #mini { width: 104px; height: 104px; } #find { padding: 8px 10px; } #list { padding: 0 10px 10px; } .row { padding: 7px 6px; } #dest { top: 50px; }
+      #card { padding-top: 8px; } #card p { margin-bottom: 6px; } #card button { padding: 7px 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
+
   <div id="loading">
     <h1>경기과학고 캠퍼스 탐방</h1>
-    <div id="bar"><div id="fill"></div></div>
-    <p id="msg">불러오는 중… 처음 한 번은 시간이 조금 걸립니다(다음부터는 빨라집니다)</p>
-    <p>v26 · M 장소 이동　 G 끼임 탈출　 E 문　 P 절전 / 고화질</p>
+    <div id="bar" role="progressbar" aria-label="불러오는 정도"><div id="fill"></div></div>
+    <p id="msg">불러오는 중입니다. 처음 한 번만 오래 걸리고 다음부터는 빨라집니다.</p>
   </div>
-  <div id="warn"></div>
+  <div id="warn" role="alert"></div>
+
+  <div id="panel" hidden>
+    <div id="sheet">
+      <div><h1 id="title">경기과학고 캠퍼스 탐방</h1><p id="lead">건물 안팎을 걸어 다니며 둘러보세요.</p></div>
+      <button class="big" id="play">걷기 시작</button>
+      <button class="big two" id="openMap">지도에서 방 찾기</button>
+      <div class="opts">
+        <button id="oQuality">화질 <b></b></button><button id="oView">시점 <b></b></button>
+        <button id="oMini">작은 지도 <b></b></button><button id="oFly">날기 <b></b></button>
+        <button id="oStuck">끼임 탈출</button><button id="oProfile">내 프로필</button>
+        <button id="oFull">전체 화면</button>
+      </div>
+      <dl class="keys" id="keysPc">
+        <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>걷기 (<kbd>Shift</kbd> 달리기, <kbd>Space</kbd> 점프)</dd>
+        <dt><kbd>M</kbd></dt><dd>지도·방 찾기</dd>
+        <dt><kbd>E</kbd> 또는 클릭</dt><dd>문 열고 닫기</dd>
+        <dt><kbd>X</kbd> <kbd>U</kbd></dt><dd>1인칭·3인칭, 내 프로필</dd>
+        <dt><kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd></dt><dd>날기, 끼임 탈출, 처음 자리</dd>
+        <dt><kbd>P</kbd> <kbd>H</kbd> <kbd>Esc</kbd></dt><dd>화질, 도움말 숨기기, 멈추기</dd>
+      </dl>
+      <dl class="keys" id="keysTouch" hidden>
+        <dt>왼쪽 화면</dt><dd>끌어서 걷기 (멀리 끌면 달리기)</dd>
+        <dt>오른쪽 화면</dt><dd>끌어서 둘러보기</dd>
+        <dt>문 단추</dt><dd>문 앞에 서면 나타납니다</dd>
+      </dl>
+      <small>공개 자료와 배치도로 만든 추정 모델이라 실제와 다를 수 있습니다. v27</small>
+    </div>
+  </div>
+
+  <div id="map" role="dialog" aria-label="지도와 방 찾기" hidden>
+    <div id="plan">
+      <canvas id="planCanvas" aria-label="캠퍼스 지도"></canvas>
+      <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zme" aria-label="내 위치 보기">◎</button></div>
+    </div>
+    <div id="side">
+      <div id="find"><input id="q" type="search" placeholder="방 이름, 호수, 건물" aria-label="방 찾기" autocomplete="off" spellcheck="false"><button id="closeMap">닫기</button></div>
+      <div id="list"></div>
+      <div id="card" hidden></div>
+    </div>
+  </div>
+
+  <button id="mini" aria-label="지도 열기" tabindex="-1" hidden><canvas></canvas></button>
+  <div id="dest" hidden><svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="needle" d="M0-10 7 8 0 4-7 8Z" fill="#9fd8bb"/></svg><div><b id="destName"></b><span id="destInfo"></span></div><button id="destOff">끄기</button></div>
+  <div id="pad" hidden><div id="base"></div><div id="knob"></div></div>
+  <div id="act" class="pads" hidden><button id="bDown" hidden>아래</button><button id="bUp" hidden>위</button><button id="bUse" hidden>문</button><button id="bJump">점프</button></div>
+  <div id="menu" class="pads" hidden><button id="bMap">지도</button><button id="bMenu">메뉴</button></div>
+  <div id="lift" class="pads" hidden></div>
+
   <script>
     var canvas = document.querySelector("#unity-canvas");
+    var $ = function (id) { return document.getElementById(id); };
     function warn(msg, type) {
-      var w = document.querySelector("#warn");
+      var w = $("warn");
       w.textContent = msg; w.style.display = "block";
       if (type !== "error") setTimeout(function () { w.style.display = "none"; }, 6000);
     }
-    // Keep a single canvas resolution on high-DPI panels, including browser zoom and resizing.
+    var coarse = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+    // 화면 크기에 맞춰 그림 크기를 정한다. 고해상도 화면에서도 1080p 를 넘지 않는다.
     function fitCanvas() {
       var w = Math.max(canvas.clientWidth, 1), h = Math.max(canvas.clientHeight, 1);
-      var ratio = Math.min(window.devicePixelRatio || 1, 1, Math.sqrt(1920 * 1080 / (w * h)));
+      var ratio = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 1, Math.sqrt(1920 * 1080 / (w * h)));
       var width = Math.max(1, Math.round(w * ratio)), height = Math.max(1, Math.round(h * ratio));
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
     }
     fitCanvas();
     window.addEventListener("resize", fitCanvas);
+
+    // ---------- 게임과 웹 화면 잇기 (Assets/Features/Web/WebBridge.cs) ----------
+    window.gshs = (function () {
+      var game = null, mode = "load", S = { r: -1 }, D = null, B = [], touchMode = coarse, since = 0, started = false, target = null, photo = null;
+      var T = { on: false, mx: 0, my: 0, lx: 0, ly: 0, run: false, up: false, down: false, jump: false, use: false };
+      var ALIAS = { REAC: " 도서관 도서실", FRI1: "기숙사", FRI2: "기숙사", BUTI: "기숙사", FOOD: "급식실" };
+      var HIDE = { shaft: 1, solid: 1, "void": 1, empty: 1, elevator: 1 };
+      var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
+      var miniOn = store.get("gshs.mini") !== "0";
+      function send(m, a) { if (game) a === undefined ? game.SendMessage("GSHS_Web", m) : game.SendMessage("GSHS_Web", m, a); }
+      function floorName(f) { return f === "R" ? "옥탑" : f.charAt(0) === "B" ? "지하 " + f.slice(1) + "층" : f.replace("F", "층"); }
+      function where(r) { return r.bn + " " + floorName(r.f); }
+      function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+      // ---------- 어느 화면인가: start · play · map · pause ----------
+      function show(next) {
+        mode = next;
+        var play = mode === "play", ui = play && !S.game && !S.prof;
+        $("panel").hidden = mode !== "start" && mode !== "pause";
+        $("map").hidden = mode !== "map";
+        $("mini").hidden = !(ui && miniOn && D);
+        $("dest").hidden = !(ui && target);
+        $("pad").hidden = $("act").hidden = $("menu").hidden = !(ui && touchMode);
+        $("lift").hidden = !(ui && touchMode && S.lift);
+        T.on = ui && touchMode;
+        if (!T.on) release();
+        $("keysPc").hidden = touchMode; $("keysTouch").hidden = !touchMode;
+        if (ui) { compass(); mini(); }
+        if (mode === "pause") { $("title").textContent = "잠시 멈춤"; $("play").textContent = "계속 걷기"; }
+      }
+      function pause(next) {
+        send("Pause"); if (document.pointerLockElement) document.exitPointerLock(); canvas.blur();
+        if (next !== "map") $("lead").textContent = next === "start" ? $("lead").textContent : S.r >= 0 && D ? where(D[S.r]) + " " + D[S.r].n : "캠퍼스 바깥";
+        show(next); options();
+      }
+      function resume() {
+        started = true; since = performance.now(); show("play");
+        send("Resume", touchMode ? "0" : "1"); canvas.focus();
+        if (!touchMode && !document.pointerLockElement && canvas.requestPointerLock) {
+          try { var p = canvas.requestPointerLock(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
+        }
+      }
+      // Esc 등으로 마우스가 풀리면 멈춤 화면을 연다. 프로필 창과 숨은 게임은 마우스를 풀고 쓰므로 뺀다.
+      // 풀린 직후에는 프로필이 열렸다는 상태가 아직 안 왔을 수 있어(0.1초) 0.5초 이어질 때만 연다.
+      var freeAt = 0;
+      setInterval(function () {
+        var t = performance.now();
+        if (mode !== "play" || touchMode || S.prof || S.game || document.pointerLockElement) freeAt = 0;
+        else if (!freeAt) freeAt = t;
+        else if (t - freeAt > 500 && t - since > 1200) pause("pause");
+      }, 150);
+
+      function options() {
+        $("oQuality").lastElementChild.textContent = S.hq ? "고화질" : "절전";
+        $("oView").lastElementChild.textContent = S.third ? "3인칭" : "1인칭";
+        $("oMini").lastElementChild.textContent = miniOn ? "켬" : "끔";
+        $("oFly").lastElementChild.textContent = S.fly ? "켬" : "끔";
+      }
+      $("play").onclick = function (e) { if (e.pointerType === "touch") touchMode = true; resume(); };
+      $("openMap").onclick = function (e) { if (e.pointerType === "touch") touchMode = true; openMap(); };
+      $("panel").onclick = function (e) { if (e.target === this) resume(); };
+      $("oQuality").onclick = function () { send("Quality"); };
+      $("oView").onclick = function () { send("View"); };
+      $("oFly").onclick = function () { send("Fly"); };
+      $("oMini").onclick = function () { miniOn = !miniOn; store.set("gshs.mini", miniOn ? "1" : "0"); options(); };
+      $("oStuck").onclick = function () { send("Unstick"); resume(); };
+      $("oProfile").onclick = function () { started = true; since = performance.now(); S.prof = 1; show("play"); send("Resume", "0"); send("Profile"); canvas.focus(); };
+      $("oFull").onclick = function () {
+        var d = document, r = d.documentElement;
+        if (d.fullscreenElement) d.exitFullscreen(); else if (r.requestFullscreen) r.requestFullscreen().catch(function () { }); else warn("이 브라우저는 전체 화면을 지원하지 않습니다.");
+      };
+
+      // ---------- 방 목록 ----------
+      var CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+      function norm(s) { return s.toLowerCase().replace(/[\s()\/·,]/g, ""); }
+      function cho(s) { var o = ""; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i) - 44032; o += c >= 0 && c < 11172 ? CHO.charAt(Math.floor(c / 588)) : s.charAt(i); } return o; }
+      var places = [], area = null, hashAt = -1;
+      function ready(json) {
+        var j = JSON.parse(json); area = j.area; places = j.places;
+        D = j.rooms.map(function (r, i) {
+          var o = { i: i, b: r[0], bn: r[1], f: r[2], n: r[3], t: r[4], go: r[5], y: r[6], p: r[7], path: new Path2D() };
+          var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+          for (var k = 0; k < o.p.length; k += 2) {
+            var x = o.p[k], y = o.p[k + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+            k ? o.path.lineTo(x, -y) : o.path.moveTo(x, -y);
+          }
+          o.path.closePath(); o.box = [x0, y0, x1, y1]; o.nn = norm(o.n); o.hay = norm(o.bn + " " + o.b + " " + floorName(o.f) + " " + o.f + " " + o.n + " " + (ALIAS[o.b] || "")); o.cho = cho(o.hay);
+          return o;
+        });
+        var by = {};
+        D.forEach(function (r) {
+          var b = by[r.b]; if (!b) { b = by[r.b] = { b: r.b, n: r.bn, floors: [], box: [1e9, 1e9, -1e9, -1e9] }; B.push(b); }
+          if (b.floors.indexOf(r.f) < 0) b.floors.push(r.f);
+          b.box = [Math.min(b.box[0], r.box[0]), Math.min(b.box[1], r.box[1]), Math.max(b.box[2], r.box[2]), Math.max(b.box[3], r.box[3])];
+        });
+        B.forEach(function (b) {
+          b.floors.sort(function (x, y) { return level(y) - level(x); });
+          b.main = b.floors.indexOf("1F") >= 0 ? "1F" : b.floors[b.floors.length - 1];
+        });
+        send("Photo");
+        hashAt = fromHash();
+        if (hashAt >= 0) { send("Go", String(hashAt)); $("lead").textContent = where(D[hashAt]) + " " + D[hashAt].n + "에서 시작합니다."; }
+        lifts();
+      }
+      function level(f) { return f === "R" ? 99 : f.charAt(0) === "B" ? -parseInt(f.slice(1), 10) : parseInt(f, 10); }
+      // 주소로 방 가리키기: #r=FRI2-4F-411호 (이름이 같은 방이 여럿이면 뒤에 ~2)
+      function twins(r) { return D.filter(function (o) { return o.b === r.b && o.f === r.f && o.n === r.n; }); }
+      function link(r) { var k = twins(r).indexOf(r); return location.href.split("#")[0] + "#r=" + encodeURIComponent(r.b + "-" + r.f + "-" + r.n + (k ? "~" + (k + 1) : "")); }
+      function fromHash() {
+        var m = /^#r=(.+)$/.exec(location.hash), v; if (!m) return -1;
+        try { v = decodeURIComponent(m[1]); } catch (e) { return -1; }
+        var hit = D.filter(function (r) { return r.go && v === decodeURIComponent(link(r).split("#r=")[1]); })[0];
+        return hit ? hit.i : -1;
+      }
+      window.addEventListener("hashchange", function () { if (!D) return; var i = fromHash(); if (i >= 0) goRoom(D[i]); });
+
+      function search(q) {
+        var words = q.trim().split(/\s+/).map(norm).filter(Boolean); if (!words.length) return [];
+        var out = [];
+        D.forEach(function (r) {
+          if (HIDE[r.t]) return; var score = r.go ? 1 : 0;
+          for (var i = 0; i < words.length; i++) {
+            var w = words[i];
+            if (r.nn === w || r.nn === w + "호") score += 9; else if (r.nn.indexOf(w) === 0) score += 6; else if (r.nn.indexOf(w) > 0) score += 4;
+            else if (r.hay.indexOf(w) >= 0) score += 2; else if (/^[ㄱ-ㅎ]+$/.test(w) && r.cho.indexOf(w) >= 0) score += 2; else return;
+          }
+          out.push([score, r]);
+        });
+        out.sort(function (a, b) { return b[0] - a[0] || a[1].i - b[1].i; });
+        return out.map(function (o) { return o[1]; });
+      }
+
+      // ---------- 지도 창 ----------
+      var view = { x: 0, y: 0, k: 1 }, cur = null, floor = null, pick = null, dirty = false, pc = $("planCanvas"), px = pc.getContext("2d");
+      function openMap() {
+        if (!D) return; pause("map"); $("q").value = "";
+        var here = S.r >= 0 ? D[S.r] : null; pick = null;
+        if (here) { cur = B.filter(function (b) { return b.b === here.b; })[0]; floor = here.f; } else { cur = null; floor = null; }
+        size(); fit(); list(); card();
+      }
+      function closeMap() { started ? resume() : pause("start"); }
+      function goRoom(r) { if (!r.go) return; send("Go", String(r.i)); if (target && target.i === r.i) target = null; resume(); }
+      function choose(r, move) {
+        pick = r; cur = B.filter(function (b) { return b.b === r.b; })[0]; floor = r.f; if (move) fit(); list(); card(); draw();
+      }
+      function size() {
+        var b = $("plan").getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+        pc.width = Math.round(b.width * d); pc.height = Math.round(b.height * d); pc.d = d; pc.w = b.width; pc.h = b.height; draw();
+      }
+      function fit() {
+        var a = cur ? cur.box : D.reduce(function (o, r) { return [Math.min(o[0], r.box[0]), Math.min(o[1], r.box[1]), Math.max(o[2], r.box[2]), Math.max(o[3], r.box[3])]; }, [1e9, 1e9, -1e9, -1e9]);
+        view.k = Math.min(pc.w * .88 / Math.max(a[2] - a[0], 1), pc.h * .86 / Math.max(a[3] - a[1], 1)); view.x = (a[0] + a[2]) / 2; view.y = (a[1] + a[3]) / 2; draw();
+      }
+      function draw() { if (!dirty) { dirty = true; requestAnimationFrame(paint); } }
+      var FILL = { stair: "#d9c9a3", toilet: "#b9d3e2", shower: "#b9d3e2", corridor: "#f7f7f2", dorm: "#e6dcef", shaft: "#c4c8c0", solid: "#c4c8c0", "void": "#c4c8c0", empty: "#dfe2da", elevator: "#c9b98c", dining: "#f3d9b8", terrace: "#e4ead9", court: "#cfe3c8", library: "#d5e4cf" };
+      function world(c, k) { c.setTransform(c.canvas.d * k, 0, 0, c.canvas.d * k, c.canvas.d * (c.canvas.w / 2 - c.at.x * k), c.canvas.d * (c.canvas.h / 2 + c.at.y * k)); }
+      function rooms(c, b, f, k, names) {
+        c.lineWidth = 1 / k; c.strokeStyle = "#6f7a72";
+        D.forEach(function (r) { if (r.b !== b || r.f !== f) return; c.fillStyle = r === pick ? "#f0b63c" : FILL[r.t] || "#dcebe1"; c.fill(r.path); c.stroke(r.path); });
+        if (!names) return;
+        c.setTransform(c.canvas.d, 0, 0, c.canvas.d, 0, 0); c.textAlign = "center"; c.textBaseline = "middle"; c.font = '12px "Malgun Gothic","Apple SD Gothic Neo",sans-serif'; c.fillStyle = "#17211d";
+        D.forEach(function (r) {
+          if (r.b !== b || r.f !== f || HIDE[r.t]) return; var w = (r.box[2] - r.box[0]) * k, h = (r.box[3] - r.box[1]) * k; if (h < 13 || r !== pick && c.measureText(r.n).width > w - 2) return;
+          c.fillText(r.n, c.canvas.w / 2 + ((r.box[0] + r.box[2]) / 2 - c.at.x) * k, c.canvas.h / 2 - ((r.box[1] + r.box[3]) / 2 - c.at.y) * k);
+        });
+      }
+      function ground(c, k, alpha) { if (!photo || !area) return; world(c, k); c.globalAlpha = alpha; c.drawImage(photo, area[0], -(area[1] + area[3]), area[2], area[3]); c.globalAlpha = 1; }
+      function marker(c, x, y, k, a) {
+        c.setTransform(c.canvas.d, 0, 0, c.canvas.d, c.canvas.d * (c.canvas.w / 2 + (x - c.at.x) * k), c.canvas.d * (c.canvas.h / 2 - (y - c.at.y) * k));
+        if (a === undefined) { c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fillStyle = "#e0a52e"; } else { c.rotate(a * Math.PI / 180); c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(0, 5); c.lineTo(-8, 9); c.closePath(); c.fillStyle = "#c8452d"; }
+        c.lineWidth = 2; c.strokeStyle = "#fff"; c.fill(); c.stroke();
+      }
+      function paint() {
+        dirty = false; if (mode !== "map") return; var c = px, k = view.k; c.at = view;
+        c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#d9ddcf"; c.fillRect(0, 0, pc.width, pc.height); ground(c, k, cur ? .35 : 1);
+        if (cur) { world(c, k); rooms(c, cur.b, floor, k, true); }
+        else {
+          B.forEach(function (b) { world(c, k); c.fillStyle = "rgba(255,255,255,.42)"; D.forEach(function (r) { if (r.b === b.b && r.f === b.main) c.fill(r.path); }); });
+          c.setTransform(pc.d, 0, 0, pc.d, 0, 0); c.font = 'bold 13px "Malgun Gothic","Apple SD Gothic Neo",sans-serif'; c.textAlign = "center"; c.textBaseline = "middle";
+          // 이름표가 서로 겹치면 모두 번호로 바꾼다. 같은 번호가 옆 건물 목록에 있다
+          var tags = B.map(function (b, i) {
+            var n = b.b === "SRC" ? "SRC" : b.n.replace(/\(.*\)/, "");
+            return { b: b, i: i, n: n, w: c.measureText(n).width + 14, x: pc.w / 2 + ((b.box[0] + b.box[2]) / 2 - view.x) * k, y: pc.h / 2 - ((b.box[1] + b.box[3]) / 2 - view.y) * k };
+          });
+          var tight = tags.some(function (p) { return tags.some(function (q) { return p.i < q.i && Math.abs(p.x - q.x) < (p.w + q.w) / 2 && Math.abs(p.y - q.y) < 24; }); });
+          $("map").classList.toggle("tight", tight);
+          tags.forEach(function (t) {
+            var w = tight ? 24 : t.w, h = tight ? 16 : 12; t.b.tag = [t.x - Math.max(w / 2, h), t.y - h, t.x + Math.max(w / 2, h), t.y + h];
+            c.fillStyle = "#17211d"; c.beginPath(); if (tight) c.arc(t.x, t.y, 12, 0, 7); else c.rect(t.x - w / 2, t.y - 12, w, 24); c.fill(); c.fillStyle = "#fff"; c.fillText(tight ? t.i + 1 : t.n, t.x, t.y + 1);
+          });
+        }
+        if (target) marker(c, target.x, target.y, k);
+        if (S.x !== undefined) marker(c, S.x, S.y, k, S.a);
+      }
+
+      // 끌기·확대·고르기
+      var fingers = {}, moved = 0, pinch = 0;
+      function zoomAt(sx, sy, f) {
+        var k = Math.max(.6, Math.min(60, view.k * f)), wx = view.x + (sx - pc.w / 2) / view.k, wy = view.y - (sy - pc.h / 2) / view.k;
+        view.k = k; view.x = wx - (sx - pc.w / 2) / k; view.y = wy + (sy - pc.h / 2) / k; draw();
+      }
+      pc.addEventListener("pointerdown", function (e) { pc.setPointerCapture(e.pointerId); fingers[e.pointerId] = [e.offsetX, e.offsetY]; if (Object.keys(fingers).length === 1) moved = 0; pinch = 0; });
+      pc.addEventListener("pointermove", function (e) {
+        var f = fingers[e.pointerId]; if (!f) return; var ids = Object.keys(fingers), dx = e.offsetX - f[0], dy = e.offsetY - f[1]; f[0] = e.offsetX; f[1] = e.offsetY; moved += Math.abs(dx) + Math.abs(dy);
+        if (ids.length === 1) { view.x -= dx / view.k; view.y += dy / view.k; draw(); return; }
+        var a = fingers[ids[0]], b = fingers[ids[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch); pinch = d; moved = 99;
+      });
+      function lift(e) { var f = fingers[e.pointerId]; delete fingers[e.pointerId]; pinch = 0; if (f && e.type === "pointerup" && moved < 8) tap(e.offsetX, e.offsetY); }
+      pc.addEventListener("pointerup", lift); pc.addEventListener("pointercancel", lift);
+      pc.addEventListener("wheel", function (e) { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * .0015)); }, { passive: false });
+      function inside(p, x, y) { var c = false; for (var i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }
+      function tap(sx, sy) {
+        var x = view.x + (sx - pc.w / 2) / view.k, y = view.y - (sy - pc.h / 2) / view.k, hit;
+        if (cur) { hit = D.filter(function (r) { return r.b === cur.b && r.f === floor && !HIDE[r.t] && inside(r.p, x, y); })[0]; if (hit) return choose(hit); }
+        else { var g = B.filter(function (b) { return b.tag && sx > b.tag[0] && sx < b.tag[2] && sy > b.tag[1] && sy < b.tag[3]; })[0]; if (g) return building(g); }
+        hit = D.filter(function (r) { return inside(r.p, x, y); })[0]; if (hit) building(B.filter(function (b) { return b.b === hit.b; })[0]);
+      }
+      $("zin").onclick = function () { zoomAt(pc.w / 2, pc.h / 2, 1.5); }; $("zout").onclick = function () { zoomAt(pc.w / 2, pc.h / 2, 1 / 1.5); };
+      $("zme").onclick = function () { if (S.x === undefined) return; var here = S.r >= 0 ? D[S.r] : null; if (here) { cur = B.filter(function (b) { return b.b === here.b; })[0]; floor = here.f; } else cur = null; view.x = S.x; view.y = S.y; view.k = Math.max(view.k, 4); list(); draw(); };
+      window.addEventListener("resize", function () { if (mode === "map") size(); });
+      function building(b) { cur = b; pick = null; floor = b ? (b.floors.indexOf(floor) >= 0 ? floor : b.main) : null; $("q").value = ""; fit(); list(); card(); }
+
+      function roomRow(r, full) {
+        var b = el("button", "row" + (r === pick ? " on" : "")); b.append(el("span", "", r.n), el("em", "", r.go ? (full ? where(r) : "") : "설 자리 없음")); b.disabled = !r.go; b.onclick = function () { choose(r, full); }; return b;
+      }
+      function list() {
+        var L = $("list"), q = $("q").value, top = L.scrollTop, key = q + "|" + (cur ? cur.b + floor : ""); L.textContent = "";
+        if (q.trim()) {
+          var hits = search(q); L.append(el("h2", "", hits.length ? "찾은 방 " + hits.length + "곳" : "찾은 방이 없습니다"));
+          if (!hits.length) L.append(el("p", "", "호수만 넣거나(예: 411호) 건물 이름을 함께 넣어 보세요(예: 우정2관 화장실)."));
+          hits.slice(0, 80).forEach(function (r) { L.append(roomRow(r, true)); });
+        } else if (cur) {
+          var back = el("button", "back", "← 캠퍼스 전체"); back.onclick = function () { building(null); }; L.append(back, el("h2", "", cur.n));
+          var F = el("div", "floors"); cur.floors.forEach(function (f) { var b = el("button", f === floor ? "on" : "", floorName(f)); b.onclick = function () { floor = f; if (pick && pick.f !== f) pick = null; list(); card(); draw(); }; F.append(b); }); L.append(F);
+          D.forEach(function (r) { if (r.b === cur.b && r.f === floor && !HIDE[r.t]) L.append(roomRow(r)); });
+        } else {
+          L.append(el("h2", "", "건물")); B.forEach(function (b, i) { var e = el("button", "row"); e.append(el("i", "no", i + 1), el("span", "", b.n), el("em", "", b.floors.length + "개 층")); e.onclick = function () { building(b); }; L.append(e); });
+          L.append(el("h2", "", "자주 가는 곳"));
+          places.forEach(function (p, i) { if (p[0].length > 1) return; var e = el("button", "row"); e.append(el("span", "", p[1])); if (!touchMode) e.append(el("kbd", "", p[0])); e.onclick = function () { visit(i); }; L.append(e); });
+        }
+        L.scrollTop = key === list.key ? top : 0; list.key = key;
+      }
+      function visit(i) { send("Place", String(i)); resume(); }
+      function card() {
+        var C = $("card"); C.textContent = ""; C.hidden = !pick; if (!pick) return; var r = pick;
+        var go = el("button", "go", "바로 가기"), way = el("button", "", "방향 표시"), copy = el("button", "", "링크 복사"), row = el("div");
+        go.disabled = !r.go; go.onclick = function () { goRoom(r); };
+        way.onclick = function () { target = { i: r.i, x: (r.box[0] + r.box[2]) / 2, y: (r.box[1] + r.box[3]) / 2, z: r.y, n: where(r) + " " + r.n }; compass(); resume(); };
+        copy.onclick = function () { var u = link(r); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { copy.textContent = "복사했습니다"; }, function () { window.prompt("이 주소를 복사하세요", u); }); };
+        row.append(go, way, copy); C.append(el("h3", "", r.n), el("p", "", where(r) + (r.go === 2 ? ". 모형에 걸어서 드나드는 길이 없습니다. 나올 때도 지도를 쓰세요." : "")), row);
+      }
+      $("q").addEventListener("input", function () { list(); });
+      $("closeMap").onclick = closeMap; $("mini").onclick = openMap; $("bMap").onclick = openMap; $("bMenu").onclick = function () { pause("pause"); };
+
+      // ---------- 키보드 ----------
+      window.addEventListener("keydown", function (e) {
+        var typing = e.target === $("q"), k = e.code || "";
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (mode === "play") { if (k === "KeyM" && !e.repeat && !S.game && !S.prof) { e.preventDefault(); openMap(); } return; }
+        if (mode !== "map") { if (k === "KeyM" && D && !e.repeat) { e.preventDefault(); openMap(); } return; }
+        if (typing) {
+          if (k === "Escape") { e.preventDefault(); if (e.target.value) { e.target.value = ""; list(); } else e.target.blur(); }
+          if (k === "Enter" && !e.isComposing) { var h = search(e.target.value).filter(function (r) { return r.go; })[0]; if (h && h === pick) goRoom(h); else if (h) choose(h, true); }
+          return;
+        }
+        if (k === "Escape" || k === "KeyM") { e.stopImmediatePropagation(); if (!e.repeat) { e.preventDefault(); closeMap(); } return; } // 같은 Esc 가 게임에 가면 마우스가 바로 풀린다
+        if (k === "Slash") { e.preventDefault(); $("q").focus(); return; }
+        var ch = k.replace(/^(Digit|Key|Numpad)/, ""); if (ch.length !== 1 || e.repeat) return;
+        for (var i = 0; i < places.length; i++) if (places[i][0] === ch) { e.preventDefault(); return visit(i); }
+      }, true);
+
+      // ---------- 길 방향과 작은 지도 ----------
+      function compass() {
+        if (!target || S.x === undefined) return;
+        var dx = target.x - S.x, dy = target.y - S.y, dz = target.z - S.z, d = Math.hypot(dx, dy);
+        if (S.r === target.i || d < 2 && Math.abs(dz) < 1.5) { $("destName").textContent = target.n; $("destInfo").textContent = "도착했습니다"; var done = target; setTimeout(function () { if (target === done) { target = null; show(mode); } }, 3000); $("needle").setAttribute("transform", "rotate(0)"); return; }
+        $("needle").setAttribute("transform", "rotate(" + (Math.atan2(dx, dy) * 180 / Math.PI - S.a).toFixed(1) + ")");
+        $("destName").textContent = target.n; $("destInfo").textContent = "직선 " + Math.round(d) + " m" + (Math.abs(dz) > 1.5 ? ", " + Math.abs(Math.round(dz)) + " m " + (dz > 0 ? "위" : "아래") : "");
+      }
+      $("destOff").onclick = function () { target = null; show(mode); };
+      var mc = $("mini").firstElementChild, mx = mc.getContext("2d");
+      function mini() {
+        if ($("mini").hidden || S.x === undefined) return; var w = $("mini").clientWidth, d = Math.min(window.devicePixelRatio || 1, 2);
+        if (mc.w !== w || mc.d !== d) { mc.w = mc.h = w; mc.d = d; mc.width = mc.height = Math.round(w * d); }
+        var here = S.r >= 0 ? D[S.r] : null, k = here ? 4 : 1.3; mx.at = { x: S.x, y: S.y };
+        mx.setTransform(1, 0, 0, 1, 0, 0); mx.fillStyle = "#6d7766"; mx.fillRect(0, 0, mc.width, mc.height); ground(mx, k, here ? .5 : 1);
+        if (here) { world(mx, k); var keep = pick; pick = null; rooms(mx, here.b, here.f, k, false); pick = keep; }
+        if (target) marker(mx, target.x, target.y, k);
+        marker(mx, S.x, S.y, k, S.a);
+      }
+      function state(json) {
+        var was = S; S = JSON.parse(json);
+        if (S.game !== was.game || S.prof !== was.prof || S.lift !== was.lift) { if (!S.prof && was.prof || !S.game && was.game) since = performance.now(); if (mode === "play") show("play"); }
+        if (S.hq !== was.hq || S.third !== was.third || S.fly !== was.fly) options();
+        if (mode === "play") { compass(); mini(); } else if (mode === "map") draw();
+        if (T.on) { $("bUse").hidden = !S.hint; $("bUp").hidden = $("bDown").hidden = !S.fly; $("bJump").hidden = !!S.fly; }
+      }
+
+      // ---------- 휴대폰 조작 ----------
+      var pad = $("pad"), stick = null, looks = {};
+      function knob(x, y) { $("knob").style.left = x + "px"; $("knob").style.top = y + "px"; }
+      function rest() { var h = innerHeight, x = 100, y = h - 96; $("base").style.left = x + "px"; $("base").style.top = y + "px"; $("base").style.bottom = "auto"; knob(x, y); }
+      function release() { stick = null; looks = {}; T.mx = T.my = T.lx = T.ly = 0; T.run = T.up = T.down = false; rest(); }
+      pad.addEventListener("pointerdown", function (e) {
+        e.preventDefault(); pad.setPointerCapture(e.pointerId);
+        if (e.clientX < innerWidth * .42 && !stick) { stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; $("base").style.left = e.clientX + "px"; $("base").style.top = e.clientY + "px"; knob(e.clientX, e.clientY); }
+        else looks[e.pointerId] = [e.clientX, e.clientY];
+      });
+      pad.addEventListener("pointermove", function (e) {
+        if (stick && stick.id === e.pointerId) {
+          var dx = e.clientX - stick.x, dy = e.clientY - stick.y, d = Math.hypot(dx, dy) || 1, c = Math.min(d, 54); knob(stick.x + dx / d * c, stick.y + dy / d * c);
+          T.mx = d < 8 ? 0 : dx / d * c / 54; T.my = d < 8 ? 0 : -dy / d * c / 54; T.run = d > 84; return;
+        }
+        var l = looks[e.pointerId]; if (!l) return; T.lx += (e.clientX - l[0]) * .28; T.ly -= (e.clientY - l[1]) * .28; l[0] = e.clientX; l[1] = e.clientY;
+      });
+      function up(e) { if (stick && stick.id === e.pointerId) { stick = null; T.mx = T.my = 0; T.run = false; rest(); } delete looks[e.pointerId]; }
+      pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up);
+      function press(id, on, off) { var b = $(id); b.addEventListener("pointerdown", function (e) { e.preventDefault(); b.classList.add("on"); on(); }); ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { b.addEventListener(n, function () { b.classList.remove("on"); if (off) off(); }); }); }
+      press("bJump", function () { T.jump = true; }); press("bUse", function () { T.use = true; });
+      press("bUp", function () { T.up = true; }, function () { T.up = false; }); press("bDown", function () { T.down = true; }, function () { T.down = false; });
+      function lifts() { places.forEach(function (p, i) { if (p[0].length < 2) return; var b = el("button", "", p[1].split(" ").pop()); b.onclick = function () { send("Place", String(i)); }; $("lift").append(b); }); }
+      window.addEventListener("blur", release); window.addEventListener("resize", function () { if (!stick) rest(); });
+      document.addEventListener("contextmenu", function (e) { if (touchMode) e.preventDefault(); });
+      rest();
+
+      return {
+        touch: T, ready: ready, state: state,
+        photo: function (blob) { var im = new Image(); im.onload = function () { photo = im; draw(); mini(); }; im.src = URL.createObjectURL(blob); },
+        begin: function (instance) { game = instance; pause("start"); }
+      };
+    })();
+
     var buildUrl = "Build";
     var config = {
       arguments: [],
       matchWebGLToCanvasSize: false,
       devicePixelRatio: 1,
-      dataUrl: buildUrl + "/6555991e1c55a01a0a89c0c628ac2cb7.data.unityweb",
-      frameworkUrl: buildUrl + "/be8d39b038af3cc3a284e56556c2ea9b.framework.js.unityweb",
-      codeUrl: buildUrl + "/26e334defd81fe3966b6d4189794b0c3.wasm.unityweb",
+      dataUrl: buildUrl + "/7a3e9105a3a8ec6f9cd7733a28777da8.data.unityweb",
+      frameworkUrl: buildUrl + "/31549afc495133b9a3ecec4e642177e3.framework.js.unityweb",
+      codeUrl: buildUrl + "/17ef3efd158b29c1a9971c161a5a0699.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "GSHS map",
       productName: "경기과학고 캠퍼스 탐방",
       productVersion: "0.1.0",
       showBanner: warn,
     };
-    var script = document.createElement("script");
-    script.src = buildUrl + "/5e5df88d4da8719d31b4b7fcb251cec3.loader.js";
-    script.onload = function () {
-      createUnityInstance(canvas, config, function (p) {
-        document.querySelector("#fill").style.width = (100 * p).toFixed(1) + "%";
-        if (p >= 0.9) document.querySelector("#msg").textContent = "캠퍼스를 준비하는 중…";
-      }).then(function () {
-        document.querySelector("#loading").style.display = "none";
-        canvas.focus();
-      }).catch(function (m) { warn("불러오지 못했습니다: " + m, "error"); });
-    };
-    document.body.appendChild(script);
+    function load() {
+      var probe = document.createElement("canvas").getContext("webgl2");
+      if (!probe) { $("bar").hidden = true; $("msg").textContent = "이 브라우저에서는 3D 화면(WebGL 2)을 쓸 수 없습니다. 최신 크롬이나 엣지, 사파리로 열어 주세요."; return; }
+      var lose = probe.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
+      var script = document.createElement("script");
+      script.src = buildUrl + "/5df6de526124b0f37b3345c403c9fa64.loader.js";
+      script.onerror = function () { $("msg").textContent = "파일을 받지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요."; };
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (p) {
+          $("fill").style.width = (100 * p).toFixed(1) + "%";
+          if (p >= 0.9) $("msg").textContent = "캠퍼스를 준비하고 있습니다.";
+        }).then(function (instance) {
+          document.querySelector("#loading").style.display = "none";
+          window.gshs.begin(instance);
+        }).catch(function (m) { $("msg").textContent = "불러오지 못했습니다. 다른 탭을 닫고 새로고침해 주세요."; warn("불러오지 못했습니다: " + m, "error"); });
+      };
+      document.body.appendChild(script);
+    }
+    canvas.addEventListener("webglcontextlost", function () { warn("그래픽 장치가 멈췄습니다. 새로고침해 주세요.", "error"); });
+    load();
   </script>
 </body>
 </html>
