@@ -26,7 +26,7 @@
 
     /* 시작·일시정지 */
     #panel { position: fixed; inset: 0; z-index: 20; display: flex; background: rgba(12, 18, 16, .34); }
-    #sheet { width: min(440px, 100%); max-height: 100%; overflow-y: auto; margin: auto auto auto 0; min-height: 100%; padding: max(28px, env(safe-area-inset-top)) 32px 28px max(32px, env(safe-area-inset-left)); background: var(--dark); color: #eef2ee; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+    #sheet { width: min(440px, 100%); max-height: 100%; overflow-y: auto; margin: auto auto auto 0; min-height: 100%; padding: max(28px, env(safe-area-inset-top)) 32px 28px max(32px, env(safe-area-inset-left)); background: var(--dark); color: #eef2ee; display: flex; flex-direction: column; justify-content: safe center; gap: 16px; }
     #sheet h1 { margin: 0; font-size: 30px; line-height: 1.25; }
     #sheet p { margin: 0; color: #b9c6bf; }
     .big { display: block; width: 100%; padding: 13px 16px; border: 0; border-radius: 8px; background: var(--mint); color: #10241b; font-size: 17px; font-weight: 700; text-align: left; }
@@ -87,7 +87,8 @@
       #map { grid-template-columns: none; grid-template-rows: 42% minmax(0, 1fr); } #side { border-left: 0; border-top: 1px solid var(--line); }
       #sheet { width: 100%; } #dest { top: 176px; } #lift { max-width: 90vw; bottom: 170px; }
     }
-    @media (max-height: 460px) {
+    @media (max-height: 800px) { #sheet { gap: 10px; padding-block: 16px; } #sheet h1 { font-size: 26px; } .keys { gap: 4px 12px; } .big { padding-block: 10px; } }
+    @media (max-height: 670px) {
       #sheet { justify-content: flex-start; gap: 12px; padding-top: 18px; } #sheet h1 { font-size: 24px; }
       #mini { width: 104px; height: 104px; } #find { padding: 8px 10px; } #list { padding: 0 10px 10px; } .row { padding: 7px 6px; } #dest { top: 50px; }
       #card { padding-top: 8px; } #card p { margin-bottom: 6px; } #card button { padding: 7px 10px; }
@@ -131,7 +132,7 @@
         <dt>오른쪽 화면</dt><dd>끌어서 둘러보기</dd>
         <dt>문·앉기·눕기 단추</dt><dd>문이나 의자, 침대 앞에 서면 나타납니다</dd>
       </dl>
-      <small>공개 자료와 배치도로 만든 추정 모델이라 실제와 다를 수 있습니다. v27</small>
+      <small>공개 자료와 배치도로 만든 추정 모델이라 실제와 다를 수 있습니다. v28</small>
     </div>
   </div>
 
@@ -335,8 +336,14 @@
         if (!names) return;
         c.setTransform(c.canvas.d, 0, 0, c.canvas.d, 0, 0); c.textAlign = "center"; c.textBaseline = "middle"; c.font = '12px "Malgun Gothic","Apple SD Gothic Neo",sans-serif'; c.fillStyle = "#17211d";
         D.forEach(function (r) {
-          if (r.b !== b || r.f !== f || HIDE[r.t]) return; var w = (r.box[2] - r.box[0]) * k, h = (r.box[3] - r.box[1]) * k; if (h < 13 || r !== pick && c.measureText(r.n).width > w - 2) return;
-          c.fillText(r.n, c.canvas.w / 2 + ((r.box[0] + r.box[2]) / 2 - c.at.x) * k, c.canvas.h / 2 - ((r.box[1] + r.box[3]) / 2 - c.at.y) * k);
+          if (r.b !== b || r.f !== f || HIDE[r.t]) return; var w = (r.box[2] - r.box[0]) * k, h = (r.box[3] - r.box[1]) * k; var label = r.n, dx = (r.box[0] + r.box[2]) / 2, dy = (r.box[1] + r.box[3]) / 2;
+          // Keep the three small rooms legible at the default floor fit.
+          var num = b === "MAIN" && f === "2F" && /20[789]호/.exec(label);
+          if (num && c.measureText(label).width > w * .70) label = num[0];
+          if (num && c.measureText(label).width > w * .74) label = num[0].slice(0,3);
+          if (h < 13 || r !== pick && c.measureText(label).width > w - 2) return;
+          var lift = num && Math.abs(dx - S.x) * k < 19 && Math.abs(dy - S.y) * k < 15 ? ((dy - S.y) * k >= 0 ? -12 : 12) : 0;
+          c.fillText(label, c.canvas.w / 2 + (dx - c.at.x) * k, c.canvas.h / 2 - (dy - c.at.y) * k + lift);
         });
       }
       function ground(c, k, alpha) { if (!photo || !area) return; world(c, k); c.globalAlpha = alpha; c.drawImage(photo, area[0], -(area[1] + area[3]), area[2], area[3]); c.globalAlpha = 1; }
@@ -512,9 +519,9 @@
       arguments: [],
       matchWebGLToCanvasSize: false,
       devicePixelRatio: 1,
-      dataUrl: buildUrl + "/178d88add09cfcd844dcaec5bc8ae048.data.unityweb",
+      dataUrl: buildUrl + "/b0be6fbb55a3567a6b96d889321ebb72.data.unityweb",
       frameworkUrl: buildUrl + "/31549afc495133b9a3ecec4e642177e3.framework.js.unityweb",
-      codeUrl: buildUrl + "/7a44cbb085684e6fc1bf6e5ebab8fdef.wasm.unityweb",
+      codeUrl: buildUrl + "/000fe81550c32cc3c0c4613abee4db55.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "GSHS map",
       productName: "경기과학고 캠퍼스 탐방",
@@ -526,7 +533,7 @@
       if (!probe) { $("bar").hidden = true; $("msg").textContent = "이 브라우저에서는 3D 화면(WebGL 2)을 쓸 수 없습니다. 최신 크롬이나 엣지, 사파리로 열어 주세요."; return; }
       var lose = probe.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
       var script = document.createElement("script");
-      script.src = buildUrl + "/73799f8a0366f243e07391a2fbea8d75.loader.js";
+      script.src = buildUrl + "/82dd40778b40a425e2476c23381a9686.loader.js";
       script.onerror = function () { $("msg").textContent = "파일을 받지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요."; };
       script.onload = function () {
         createUnityInstance(canvas, config, function (p) {
