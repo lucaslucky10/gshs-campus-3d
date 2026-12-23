@@ -132,7 +132,7 @@
         <dt>오른쪽 화면</dt><dd>끌어서 둘러보기</dd>
         <dt>문·앉기·눕기 단추</dt><dd>문이나 의자, 침대 앞에 서면 나타납니다</dd>
       </dl>
-      <small>공개 자료와 배치도로 만든 추정 모델이라 실제와 다를 수 있습니다. v28</small>
+      <small>공개 자료와 배치도로 만든 추정 모델이라 실제와 다를 수 있습니다. 둘레 지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. v29</small>
     </div>
   </div>
 
@@ -180,6 +180,7 @@
       var game = null, mode = "load", S = { r: -1 }, D = null, B = [], touchMode = coarse, since = 0, started = false, target = null, photo = null;
       var T = { on: false, mx: 0, my: 0, lx: 0, ly: 0, run: false, up: false, down: false, jump: false, use: false };
       var ALIAS = { REAC: " 도서관 도서실", FRI1: "기숙사", FRI2: "기숙사", BUTI: "기숙사", FOOD: "급식실" };
+      var SIGN = { "MAIN 2F 1학년부": "207호 208호", "MAIN 2F 학년협의회실": "209호" };   // 배치도 이름에는 없고 문패에만 있는 호수
       var HIDE = { shaft: 1, solid: 1, "void": 1, empty: 1, elevator: 1 };
       var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
       var miniOn = store.get("gshs.mini") !== "0";
@@ -260,7 +261,7 @@
             var x = o.p[k], y = o.p[k + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
             k ? o.path.lineTo(x, -y) : o.path.moveTo(x, -y);
           }
-          o.path.closePath(); o.box = [x0, y0, x1, y1]; o.nn = norm(o.n); o.hay = norm(o.bn + " " + o.b + " " + floorName(o.f) + " " + o.f + " " + o.n + " " + (ALIAS[o.b] || "")); o.cho = cho(o.hay);
+          o.path.closePath(); o.box = [x0, y0, x1, y1]; o.nn = norm(o.n); o.hay = norm(o.bn + " " + o.b + " " + floorName(o.f) + " " + o.f + " " + o.n + " " + (ALIAS[o.b] || "") + " " + (SIGN[o.b + " " + o.f + " " + o.n] || "")); o.cho = cho(o.hay);
           return o;
         });
         var by = {};
@@ -519,9 +520,9 @@
       arguments: [],
       matchWebGLToCanvasSize: false,
       devicePixelRatio: 1,
-      dataUrl: buildUrl + "/b0be6fbb55a3567a6b96d889321ebb72.data.unityweb",
+      dataUrl: buildUrl + "/558e80c059ebb2fe0587cd23123592c9.data.unityweb",
       frameworkUrl: buildUrl + "/31549afc495133b9a3ecec4e642177e3.framework.js.unityweb",
-      codeUrl: buildUrl + "/000fe81550c32cc3c0c4613abee4db55.wasm.unityweb",
+      codeUrl: buildUrl + "/03248bf071cb30b89a46b9c243630815.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "GSHS map",
       productName: "경기과학고 캠퍼스 탐방",
@@ -533,7 +534,7 @@
       if (!probe) { $("bar").hidden = true; $("msg").textContent = "이 브라우저에서는 3D 화면(WebGL 2)을 쓸 수 없습니다. 최신 크롬이나 엣지, 사파리로 열어 주세요."; return; }
       var lose = probe.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
       var script = document.createElement("script");
-      script.src = buildUrl + "/82dd40778b40a425e2476c23381a9686.loader.js";
+      script.src = buildUrl + "/47baf0b34d57bdf8cf77d966970667df.loader.js";
       script.onerror = function () { $("msg").textContent = "파일을 받지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요."; };
       script.onload = function () {
         createUnityInstance(canvas, config, function (p) {
