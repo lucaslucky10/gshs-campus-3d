@@ -546,21 +546,72 @@
       productVersion: "0.1.0",
       showBanner: warn,
     };
+    // A cached entry page can name missing files during a Pages rollout.
+    // Refresh the entry and its resources together, at most once per launch.
+    var retryKey = "gshs_retry";
+    var entry = new URL(location.href);
+    var online = location.protocol === "https:" || location.protocol === "http:";
+    var retryId = online && entry.searchParams.get(retryKey);
+    function assetURL(path) {
+      if (!retryId || !path || path.indexOf("blob:") === 0) return path;
+      var url = new URL(path, document.baseURI);
+      url.searchParams.set(retryKey, retryId);
+      return url.href;
+    }
+    function fileFailure() {
+      if (online && !retryId) {
+        $("msg").textContent = "최신 캠퍼스 파일을 다시 확인하고 있습니다.";
+        var url = new URL(location.href);
+        url.searchParams.set(retryKey, String(Date.now()));
+        location.replace(url.href);
+        return;
+      }
+      $("bar").hidden = true;
+      $("msg").textContent = "캠퍼스 파일을 받지 못했습니다. 잠시 후 다시 시도해 주세요.";
+      var button = document.createElement("button");
+      button.textContent = "다시 시도";
+      button.onclick = function () {
+        if (!online) { location.reload(); return; }
+        var url = new URL(location.href);
+        url.searchParams.set(retryKey, String(Date.now()));
+        location.replace(url.href);
+      };
+      $("msg").appendChild(document.createElement("br"));
+      $("msg").appendChild(button);
+    }
     function load() {
       var probe = document.createElement("canvas").getContext("webgl2");
       if (!probe) { $("bar").hidden = true; $("msg").textContent = "이 브라우저에서는 3D 화면(WebGL 2)을 쓸 수 없습니다. 최신 크롬이나 엣지, 사파리로 열어 주세요."; return; }
       var lose = probe.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
       var script = document.createElement("script");
       script.src = buildUrl + "/c5bf4c607058a24c49b1040d0d1d1004.loader.js";
-      script.onerror = function () { $("msg").textContent = "파일을 받지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요."; };
+      if (retryId) {
+        script.src = assetURL(script.src);
+        ["dataUrl", "frameworkUrl", "codeUrl", "workerUrl"].forEach(function (key) {
+          if (config[key]) config[key] = assetURL(config[key]);
+        });
+      }
+      script.onerror = fileFailure;
       script.onload = function () {
         createUnityInstance(canvas, config, function (p) {
           $("fill").style.width = (100 * p).toFixed(1) + "%";
           if (p >= 0.9) $("msg").textContent = "캠퍼스를 준비하고 있습니다.";
         }).then(function (instance) {
           document.querySelector("#loading").style.display = "none";
+          if (retryId) {
+            var current = new URL(location.href);
+            current.searchParams.delete(retryKey);
+            history.replaceState(history.state, "", current.href);
+          }
           window.gshs.begin(instance);
-        }).catch(function (m) { $("msg").textContent = "불러오지 못했습니다. 다른 탭을 닫고 새로고침해 주세요."; warn("불러오지 못했습니다: " + m, "error"); });
+        }).catch(function (m) {
+          if (/unknown data format|invalid binary data file header|failed to (fetch|download)|unable to (parse|load)|networkerror|<!doctype html|unexpected token .?</i.test(String(m))) {
+            fileFailure();
+            return;
+          }
+          $("msg").textContent = "불러오지 못했습니다. 다른 탭을 닫고 새로고침해 주세요.";
+          warn("불러오지 못했습니다: " + m, "error");
+        });
       };
       document.body.appendChild(script);
     }
